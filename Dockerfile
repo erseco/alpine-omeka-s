@@ -1,6 +1,5 @@
-# Base image: PHP 8.4 on Alpine 3.24. Floating tag, so rebuilds pick up
-# alpine-php-webserver's PHP security releases (Alpine 3.23 lags on them).
-FROM ghcr.io/erseco/alpine-php-webserver:3.24-php84
+# Use a floating base image tag to pick up PHP security updates on rebuilds.
+FROM ghcr.io/erseco/alpine-php-webserver:3.25-php84
 
 LABEL maintainer="Ernesto Serrano <info@ernesto.es>"
 
@@ -13,8 +12,8 @@ SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 
 # Install system dependencies as root
 USER root
-# Composer from the official image: Alpine 3.24's composer package depends on
-# php85 and would repoint /usr/bin/php.
+# Use Composer from the official image to avoid pulling in a different PHP
+# version and repointing /usr/bin/php.
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 RUN apk add --no-cache \
     unzip jq ghostscript poppler-utils imagemagick \
