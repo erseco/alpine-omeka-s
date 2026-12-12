@@ -23,9 +23,9 @@ RUN apk add --no-cache \
 # Omeka S and Omeka-S-CLI version configuration
 ARG OMEKA_VERSION=develop
 # Omeka-S-Cli release, bumped by .github/workflows/check-omeka-s-cli-version.yml
-ARG OMEKA_CLI_VERSION=0.22.0
+ARG OMEKA_CLI_VERSION=1.0.0
 # sha256 of that release's omeka-s-cli.phar (its asset digest on GitHub)
-ARG OMEKA_CLI_SHA256=1a0ee201df894da51d7ce135dd4360ffb73354d96d752e79e1fe7337018dc323
+ARG OMEKA_CLI_SHA256=39739a8f86439c1289c3197259469c4f4487db3292934d586c65d9fc62311589
 
 # Default environment variables
 ENV APPLICATION_ENV=production \
