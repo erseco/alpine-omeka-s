@@ -94,8 +94,8 @@ You can configure the container using the following environment variables in you
 | Argument | Description | Default |
 |----------|-------------|---------|
 | `OMEKA_VERSION` | Omeka S tag to install, or `develop` for the development branch. | `develop` |
-| `OMEKA_CLI_VERSION` | Omeka-S-CLI release bundled in the image. | `1.0.0` |
-| `OMEKA_CLI_SHA256` | sha256 of that release's `omeka-s-cli.phar`; the build fails if it does not match. | digest of `1.0.0` |
+| `OMEKA_CLI_VERSION` | Omeka-S-CLI release bundled in the image. | `1.0.1` |
+| `OMEKA_CLI_SHA256` | sha256 of that release's `omeka-s-cli.phar`; the build fails if it does not match. | digest of `1.0.1` |
 
 Pinning `OMEKA_CLI_VERSION` keeps image builds reproducible while still allowing explicit CLI upgrades (update `OMEKA_CLI_SHA256` with it).
 
@@ -112,11 +112,11 @@ Pinning `OMEKA_CLI_VERSION` keeps image builds reproducible while still allowing
 | `OMEKA_THEMES`         | List of theme names                        |              |
 | `OMEKA_MODULES`        | List of module names                       |              |
 | `OMEKA_CSV_IMPORT_FILE`| Path to a CSV file for initial data import.| `null`       |
-| `OMEKA_BLUEPRINT`      | Path or URL of an [Omeka S blueprint](#omeka-s-blueprints) to apply at startup. | `null` |
+| `OMEKA_BLUEPRINT`      | Path or URL of an [Omeka S blueprint](#omeka-s-blueprints) to apply at startup. It also installs Omeka S when the `OMEKA_*` variables above do not. | `null` |
 | `OMEKA_BLUEPRINT_ON_ERROR` | What to do when the blueprint cannot be applied: `abort` (stop the container) or `warn` (log a warning and keep starting). | `abort` |
-| `OMEKA_BLUEPRINT_SKIP` | Comma-separated blueprint phases not to apply, besides `core` (`modules`, `themes`, `files`, `vocabularies`, `resourceTemplates`, `users`, `sites`, `settings`). E.g. `files` in a dev stack whose module builds those files locally. | (none) |
+| `OMEKA_BLUEPRINT_SKIP` | Comma-separated blueprint phases not to apply (`modules`, `themes`, `files`, `vocabularies`, `resourceTemplates`, `users`, `sites`, `settings`). E.g. `files` in a dev stack whose module builds those files locally. `core` is always skipped once Omeka S is installed. | (none) |
 
-**Note:** The Omeka S installation will only run if `OMEKA_ADMIN_EMAIL`, `OMEKA_ADMIN_PASSWORD`, and `OMEKA_SITE_TITLE` are all set.
+**Note:** The Omeka S installation will only run if `OMEKA_ADMIN_EMAIL`, `OMEKA_ADMIN_PASSWORD`, and `OMEKA_SITE_TITLE` are all set, or if an [`OMEKA_BLUEPRINT`](#omeka-s-blueprints) installs it.
 
 ### Automatic CSV Import
 
@@ -239,18 +239,42 @@ See [`examples/blueprint.json`](examples/blueprint.json):
 ```json
 {
   "$schema": "https://omeka-s-contrib.github.io/omeka-s-blueprints/schema/v0/blueprint-schema.json",
+  "install": { "title": "Omeka S Blueprint Site", "locale": "en_US", "timezone": "UTC" },
   "modules": [{ "name": "Common", "state": "activate" }],
   "settings": { "installation_title": "Omeka S Blueprint Site" }
 }
 ```
 
+The blueprint can also install Omeka S. With [SQLite](#sqlite-experimental), one container and one file set up a whole site:
+
+```yaml
+services:
+  omeka-s:
+    image: erseco/alpine-omeka-s:4.2
+    ports:
+      - "8080:8080"
+    environment:
+      DB_DRIVER: pdo_sqlite
+      OMEKA_ADMIN_EMAIL: admin@example.com
+      OMEKA_ADMIN_PASSWORD: PLEASE_CHANGEME
+      OMEKA_BLUEPRINT: /blueprint.json
+    volumes:
+      - omeka_data:/var/www/html/volume
+      - ./blueprint.json:/blueprint.json:ro
+
+volumes:
+  omeka_data:
+```
+
 How it works:
 
-- Omeka S is installed first from the `OMEKA_*` installation variables, which are required. The blueprint is then applied on top with `omeka-s-cli blueprint:deploy --skip core --force`.
+- If `OMEKA_ADMIN_EMAIL`, `OMEKA_ADMIN_PASSWORD` and `OMEKA_SITE_TITLE` are all set, the container installs Omeka S from the `OMEKA_*` variables, as without a blueprint, and the blueprint's `install` block is ignored.
+- Otherwise the blueprint installs Omeka S: its core phase takes the title, locale and timezone from `install`, and the administrator from `install.admin`. `OMEKA_ADMIN_NAME`, `OMEKA_ADMIN_EMAIL` and `OMEKA_ADMIN_PASSWORD` override `install.admin` when set, so the password need not be in the blueprint. The database is the one configured from the `DB_*` variables (MySQL/MariaDB or SQLite).
+- Once Omeka S is installed, later starts apply the blueprint on top with `omeka-s-cli blueprint:deploy --skip core --force`. A blueprint never resets an installed instance.
 - It runs on every start. Deploy is idempotent: existing modules, themes, users and sites are skipped, and settings are re-applied.
 - It runs before `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE`, which keep working.
-- If the blueprint cannot be applied (the bundled `omeka-s-cli` has no `blueprint:deploy`, Omeka S is not installed, the file or URL cannot be read, or the deploy fails), `OMEKA_BLUEPRINT_ON_ERROR` decides: `abort` (default) stops the container, `warn` logs a warning and starts without it. Use `warn` with `restart: unless-stopped` to avoid a restart loop.
-- The blueprint's `install` block is ignored: the core is installed from the `OMEKA_*` variables. Keep `OMEKA_ADMIN_EMAIL`, `OMEKA_ADMIN_NAME` and `OMEKA_ADMIN_PASSWORD` (and `OMEKA_SITE_TITLE`, `OMEKA_LOCALE`, `OMEKA_TIMEZONE`) in line with `install` so the container and the Playground end up with the same administrator.
+- If the blueprint cannot be applied (the database cannot be reached, the file or URL cannot be read, or the deploy fails), `OMEKA_BLUEPRINT_ON_ERROR` decides: `abort` (default) stops the container, `warn` logs a warning and starts without it. Use `warn` with `restart: unless-stopped` to avoid a restart loop.
+- To end up with the same administrator in the container and the Playground, leave `OMEKA_SITE_TITLE` unset so `install` is used, or keep the `OMEKA_*` variables in line with it.
 - `omeka-s-cli` applies modules, themes, files, vocabularies, resource templates, users, sites (with their permissions) and settings. It validates but does not apply `items` and `itemSets`, and it ignores `users[].settings`.
 - Playground-only fields (`login`, `landingPage`, `debug`, `phpConstants`) go under `x-playground`, which the container ignores.
 - Blueprints may contain passwords (`users[].password`). Do not commit production credentials; create those users out of band instead.
@@ -284,11 +308,11 @@ How it works:
 
 - Omeka S has no SQLite support of its own. The image downloads the official Omeka S release, as usual, and patches it at build time with the SQLite support of the [ateeducacion/omeka-s](https://github.com/ateeducacion/omeka-s) fork, as [alpine-moodle](https://github.com/erseco/alpine-moodle/blob/main/docs/sqlite.md) does (see [`scripts/apply-sqlite-support.sh`](scripts/apply-sqlite-support.sh)): `develop` with [PR #2](https://github.com/ateeducacion/omeka-s/pull/2), 4.2.x with [PR #5](https://github.com/ateeducacion/omeka-s/pull/5) and 4.1.x with [PR #4](https://github.com/ateeducacion/omeka-s/pull/4). Older versions have no SQLite, and the container stops if `DB_DRIVER=pdo_sqlite` is set on them. MySQL and MariaDB keep working as before on the patched images.
 - At startup, the container does not wait for `DB_HOST`. It writes a `database.ini` with `driver = "pdo_sqlite"` and the `DB_SQLITE_PATH` file, and installs Omeka S into it. The file must be inside `/var/www/html/volume`, so it survives the container.
-- `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE` work as usual. Modules that run MySQL-specific SQL may fail to install.
+- `OMEKA_BLUEPRINT`, `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE` work as usual, so a blueprint can install and set up a whole site in one container. Modules that run MySQL-specific SQL may fail to install.
 
 Limitations:
 
-- `OMEKA_BLUEPRINT` does not work yet: the bundled `omeka-s-cli` connects to MySQL to check the installation, and fails with `The database name is required.`
+- The `db:export`, `db:import` and `db:clear` commands of `omeka-s-cli` need MySQL/MariaDB, and refuse a SQLite `database.ini`.
 - There is no migration between SQLite and MySQL/MariaDB.
 
 ### Advanced Management with `omeka-s-cli`

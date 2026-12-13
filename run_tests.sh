@@ -17,6 +17,6 @@ sleep 3;
 # The title comes from the blueprint's settings, applied after the install.
 curl --silent --fail http://app:8080 | grep 'Sites · Omeka S Blueprint Site'
 
-# SQLite: installed with no database service, into the volume
-curl --silent --fail http://app-sqlite:8080 | grep 'Sites · Omeka S SQLite Site'
+# SQLite: installed by the blueprint, with no database service, into the volume
+curl --silent --fail http://app-sqlite:8080 | grep 'Sites · Omeka S Blueprint Site'
 test -s /sqlite/db/omeka.db
