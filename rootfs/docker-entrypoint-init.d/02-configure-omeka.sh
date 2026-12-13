@@ -3,15 +3,18 @@ set -eu
 
 # --- Functions ---
 
+# Wait until the database port accepts TCP connections. Credentials and the
+# database itself are checked later, by omeka_install_state.
 check_db_availability() {
     local db_host="$1"
     local db_port="$2"
-    echo "Waiting for $db_host:$db_port to be ready..."
+    echo "Waiting for $db_host:$db_port to accept connections..."
     while ! nc -w 1 "$db_host" "$db_port" >/dev/null 2>&1; do
         echo -n '.'
         sleep 1
     done
-    echo "\nDatabase $db_host:$db_port is ready."
+    echo
+    echo "Database port $db_host:$db_port is open."
 }
 
 configure_database_ini() {
@@ -90,15 +93,16 @@ ensure_module() {
     omeka-s-cli module:download "$name" --install
 }
 
-# Print whether Omeka S is installed: "installed" or "missing". Fails when it cannot
-# tell (core:status exits 255 when the database can't be reached).
+# The single check of whether Omeka S is installed: prints "installed" or "missing".
+# Fails when core:status cannot tell (exit 255: no connection, wrong credentials or
+# database); that is never taken for "missing", so nothing is installed over it.
 omeka_install_state() {
     local status=0
     omeka-s-cli core:status --is-installed || status=$?
     case "$status" in
         0) echo installed ;;
         1) echo missing ;;
-        *) echo "ERROR: could not check whether Omeka S is installed (exit $status)." >&2; return 1 ;;
+        *) echo "ERROR: could not check whether Omeka S is installed (core:status exit $status). Check the database settings (DB_* variables) and that the database exists." >&2; return 1 ;;
     esac
 }
 
