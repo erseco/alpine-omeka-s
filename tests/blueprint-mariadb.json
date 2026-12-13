@@ -1,0 +1,23 @@
+{
+    "$schema": "https://omeka-s-contrib.github.io/omeka-s-blueprints/schema/v0/blueprint-schema.json",
+    "meta": {
+        "title": "alpine-omeka-s test: install on MariaDB",
+        "description": "Installs Omeka S with the administrator password from install.admin, then a module, a site and content."
+    },
+    "install": {
+        "title": "Omeka S MariaDB Blueprint Site",
+        "admin": { "name": "Blueprint Admin", "email": "blueprint-admin@example.com", "password": "PLEASE_CHANGEME_TOO" }
+    },
+    "modules": [
+        { "name": "Common", "state": "activate" }
+    ],
+    "sites": [
+        { "title": "Collections", "slug": "collections" }
+    ],
+    "itemSets": [
+        { "title": "Letters" }
+    ],
+    "items": [
+        { "title": "Letter to the mayor", "itemSets": ["Letters"] }
+    ]
+}

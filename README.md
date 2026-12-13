@@ -269,16 +269,17 @@ volumes:
 How it works:
 
 - If `OMEKA_ADMIN_EMAIL`, `OMEKA_ADMIN_PASSWORD` and `OMEKA_SITE_TITLE` are all set, the container installs Omeka S from the `OMEKA_*` variables, as without a blueprint, and the blueprint's `install` block is ignored.
-- Otherwise the blueprint installs Omeka S: its core phase takes the title, locale and timezone from `install`, and the administrator from `install.admin`. `OMEKA_ADMIN_NAME`, `OMEKA_ADMIN_EMAIL` and `OMEKA_ADMIN_PASSWORD` override `install.admin` when set, so the password need not be in the blueprint. An administrator password is required, from `OMEKA_ADMIN_PASSWORD` or from `install.admin.password` in a local JSON blueprint (for a URL or a JSONC file, use the variable): without one the container stops, rather than letting `omeka-s-cli` create the administrator with its default password `admin`. The database is the one configured from the `DB_*` variables (MySQL/MariaDB or SQLite).
+- Otherwise the blueprint installs Omeka S: its core phase takes the title, locale and timezone from `install`, and the administrator from `install.admin`. `OMEKA_ADMIN_NAME`, `OMEKA_ADMIN_EMAIL` and `OMEKA_ADMIN_PASSWORD` override `install.admin` when set, so the password need not be in the blueprint. An administrator password is required, from `OMEKA_ADMIN_PASSWORD` or from `install.admin.password` in a local JSON blueprint (for a URL or a JSONC file, use the variable). Without one, nothing is installed, rather than letting `omeka-s-cli` create the administrator with its default password `admin`, and `OMEKA_BLUEPRINT_ON_ERROR` applies. The database is the one configured from the `DB_*` variables (MySQL/MariaDB or SQLite).
 - Once Omeka S is installed, later starts apply the blueprint on top with `omeka-s-cli blueprint:deploy --skip core --force`. A blueprint never resets an installed instance.
-- It runs on every start. Deploy is idempotent: existing modules, themes, users and sites are skipped, and settings are re-applied.
+- It runs on every start. Deploy is idempotent: existing modules, themes, users, sites, item sets and items (matched by title) are skipped, and settings are re-applied.
 - It runs before `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE`, which keep working.
-- If the blueprint cannot be applied (the database cannot be reached, no administrator password for a fresh install, the file or URL cannot be read, or the deploy fails), `OMEKA_BLUEPRINT_ON_ERROR` decides: `abort` (default) stops the container, `warn` logs a warning and starts without it. Use `warn` with `restart: unless-stopped` to avoid a restart loop.
+- With `DB_HOST` set (MySQL/MariaDB), the container first waits, without a time limit, until the database port accepts connections. Then `omeka-s-cli core:status` checks the installation. If it cannot tell (wrong credentials, a missing database), that is an error, never taken for "not installed": nothing is installed over it.
+- If the blueprint cannot be applied (that error, no administrator password for a fresh install, the file or URL cannot be read, or the deploy fails), `OMEKA_BLUEPRINT_ON_ERROR` decides: `abort` (default) stops the container, `warn` logs a warning and starts without it, installed or not. Use `warn` with `restart: unless-stopped` to avoid a restart loop. An error while the container installs Omeka S from the `OMEKA_*` variables always stops it.
 - To end up with the same administrator in the container and the Playground, leave `OMEKA_SITE_TITLE` unset so `install` is used, or keep the `OMEKA_*` variables in line with it.
 - `omeka-s-cli` applies modules, themes, files, vocabularies, resource templates, users, sites (with their permissions), item sets, items and settings. It ignores `users[].settings`.
 - `omeka-s-cli` prints the administrator password while it installs Omeka S, so it ends up in the container log, whether the container or the blueprint installs it.
 - Playground-only fields (`login`, `landingPage`, `debug`, `phpConstants`) go under `x-playground`, which the container ignores.
-- Blueprints may contain passwords (`users[].password`). Do not commit production credentials; create those users out of band instead.
+- Blueprints may contain passwords (`install.admin.password`, `users[].password`). Do not commit production credentials; create those users out of band instead.
 
 ### SQLite (experimental)
 
