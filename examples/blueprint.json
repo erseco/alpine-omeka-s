@@ -7,7 +7,8 @@
     "install": {
         "title": "Omeka S Blueprint Site",
         "locale": "en_US",
-        "timezone": "UTC"
+        "timezone": "UTC",
+        "admin": { "name": "Blueprint Admin", "email": "blueprint-admin@example.com" }
     },
     "modules": [
         { "name": "Common", "state": "activate" }

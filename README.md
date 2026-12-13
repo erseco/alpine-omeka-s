@@ -114,7 +114,7 @@ Pinning `OMEKA_CLI_VERSION` keeps image builds reproducible while still allowing
 | `OMEKA_CSV_IMPORT_FILE`| Path to a CSV file for initial data import.| `null`       |
 | `OMEKA_BLUEPRINT`      | Path or URL of an [Omeka S blueprint](#omeka-s-blueprints) to apply at startup. It also installs Omeka S when the `OMEKA_*` variables above do not. | `null` |
 | `OMEKA_BLUEPRINT_ON_ERROR` | What to do when the blueprint cannot be applied: `abort` (stop the container) or `warn` (log a warning and keep starting). | `abort` |
-| `OMEKA_BLUEPRINT_SKIP` | Comma-separated blueprint phases not to apply (`modules`, `themes`, `files`, `vocabularies`, `resourceTemplates`, `users`, `sites`, `settings`). E.g. `files` in a dev stack whose module builds those files locally. `core` is always skipped once Omeka S is installed. | (none) |
+| `OMEKA_BLUEPRINT_SKIP` | Comma-separated blueprint phases not to apply (`modules`, `themes`, `files`, `vocabularies`, `resourceTemplates`, `users`, `sites`, `itemSets`, `items`, `settings`). E.g. `files` in a dev stack whose module builds those files locally. `core` is always skipped once Omeka S is installed. | (none) |
 
 **Note:** The Omeka S installation will only run if `OMEKA_ADMIN_EMAIL`, `OMEKA_ADMIN_PASSWORD`, and `OMEKA_SITE_TITLE` are all set, or if an [`OMEKA_BLUEPRINT`](#omeka-s-blueprints) installs it.
 
@@ -269,13 +269,14 @@ volumes:
 How it works:
 
 - If `OMEKA_ADMIN_EMAIL`, `OMEKA_ADMIN_PASSWORD` and `OMEKA_SITE_TITLE` are all set, the container installs Omeka S from the `OMEKA_*` variables, as without a blueprint, and the blueprint's `install` block is ignored.
-- Otherwise the blueprint installs Omeka S: its core phase takes the title, locale and timezone from `install`, and the administrator from `install.admin`. `OMEKA_ADMIN_NAME`, `OMEKA_ADMIN_EMAIL` and `OMEKA_ADMIN_PASSWORD` override `install.admin` when set, so the password need not be in the blueprint. The database is the one configured from the `DB_*` variables (MySQL/MariaDB or SQLite).
+- Otherwise the blueprint installs Omeka S: its core phase takes the title, locale and timezone from `install`, and the administrator from `install.admin`. `OMEKA_ADMIN_NAME`, `OMEKA_ADMIN_EMAIL` and `OMEKA_ADMIN_PASSWORD` override `install.admin` when set, so the password need not be in the blueprint. An administrator password is required, from `OMEKA_ADMIN_PASSWORD` or from `install.admin.password` in a local JSON blueprint (for a URL or a JSONC file, use the variable): without one the container stops, rather than letting `omeka-s-cli` create the administrator with its default password `admin`. The database is the one configured from the `DB_*` variables (MySQL/MariaDB or SQLite).
 - Once Omeka S is installed, later starts apply the blueprint on top with `omeka-s-cli blueprint:deploy --skip core --force`. A blueprint never resets an installed instance.
 - It runs on every start. Deploy is idempotent: existing modules, themes, users and sites are skipped, and settings are re-applied.
 - It runs before `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE`, which keep working.
-- If the blueprint cannot be applied (the database cannot be reached, the file or URL cannot be read, or the deploy fails), `OMEKA_BLUEPRINT_ON_ERROR` decides: `abort` (default) stops the container, `warn` logs a warning and starts without it. Use `warn` with `restart: unless-stopped` to avoid a restart loop.
+- If the blueprint cannot be applied (the database cannot be reached, no administrator password for a fresh install, the file or URL cannot be read, or the deploy fails), `OMEKA_BLUEPRINT_ON_ERROR` decides: `abort` (default) stops the container, `warn` logs a warning and starts without it. Use `warn` with `restart: unless-stopped` to avoid a restart loop.
 - To end up with the same administrator in the container and the Playground, leave `OMEKA_SITE_TITLE` unset so `install` is used, or keep the `OMEKA_*` variables in line with it.
-- `omeka-s-cli` applies modules, themes, files, vocabularies, resource templates, users, sites (with their permissions) and settings. It validates but does not apply `items` and `itemSets`, and it ignores `users[].settings`.
+- `omeka-s-cli` applies modules, themes, files, vocabularies, resource templates, users, sites (with their permissions), item sets, items and settings. It ignores `users[].settings`.
+- `omeka-s-cli` prints the administrator password while it installs Omeka S, so it ends up in the container log, whether the container or the blueprint installs it.
 - Playground-only fields (`login`, `landingPage`, `debug`, `phpConstants`) go under `x-playground`, which the container ignores.
 - Blueprints may contain passwords (`users[].password`). Do not commit production credentials; create those users out of band instead.
 

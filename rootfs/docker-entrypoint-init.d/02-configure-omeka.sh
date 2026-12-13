@@ -90,13 +90,27 @@ ensure_module() {
     omeka-s-cli module:download "$name" --install
 }
 
+# Print whether Omeka S is installed: "installed" or "missing". Fails when it cannot
+# tell (core:status exits 255 when the database can't be reached).
+omeka_install_state() {
+    local status=0
+    omeka-s-cli core:status --is-installed || status=$?
+    case "$status" in
+        0) echo installed ;;
+        1) echo missing ;;
+        *) echo "ERROR: could not check whether Omeka S is installed (exit $status)." >&2; return 1 ;;
+    esac
+}
+
 # Install Omeka S only if required environment variables are set and not empty
 install_omeka() {
     [ -z "${OMEKA_ADMIN_EMAIL:-}" ] && return
     [ -z "${OMEKA_ADMIN_PASSWORD:-}" ] && return
     [ -z "${OMEKA_SITE_TITLE:-}" ] && return
 
-    if omeka-s-cli core:status --is-installed; then
+    local state
+    state=$(omeka_install_state) || return 1
+    if [ "$state" = installed ]; then
         echo "Omeka S is already installed."
         return
     fi
@@ -115,17 +129,22 @@ install_omeka() {
 # with omeka-s-cli. Deploy is idempotent, so it runs on every start. If install_omeka
 # did not install the core, the blueprint's core phase installs it from its `install`.
 deploy_blueprint() {
-    # 0 installed, 1 not installed, anything else: the database can't be reached
-    local status=0
-    omeka-s-cli core:status --is-installed || status=$?
+    local state
+    state=$(omeka_install_state) || return 1
 
-    case "$status" in
-        0)
+    case "$state" in
+        installed)
             echo "Applying blueprint: $OMEKA_BLUEPRINT"
             omeka-s-cli blueprint:deploy "$OMEKA_BLUEPRINT" \
                 --skip "core${OMEKA_BLUEPRINT_SKIP:+,$OMEKA_BLUEPRINT_SKIP}" --force
             ;;
-        1)
+        missing)
+            # Without a password, omeka-s-cli would create the administrator with the password "admin"
+            if [ -z "${OMEKA_ADMIN_PASSWORD:-}" ] && \
+               ! jq -e '.install.admin.password | strings | length > 0' "$OMEKA_BLUEPRINT" >/dev/null 2>&1; then
+                echo "ERROR: installing Omeka S from the blueprint needs an administrator password: set OMEKA_ADMIN_PASSWORD, or install.admin.password in a local JSON blueprint." >&2
+                return 1
+            fi
             # database.ini is already written, so no --db-* options; OMEKA_ADMIN_* override install.admin
             echo "Installing Omeka S and applying blueprint: $OMEKA_BLUEPRINT"
             set -- blueprint:deploy "$OMEKA_BLUEPRINT" --base-path /var/www/html
@@ -134,10 +153,6 @@ deploy_blueprint() {
             [ -n "${OMEKA_ADMIN_EMAIL:-}" ] && set -- "$@" --admin-email "$OMEKA_ADMIN_EMAIL"
             [ -n "${OMEKA_ADMIN_PASSWORD:-}" ] && set -- "$@" --admin-password "$OMEKA_ADMIN_PASSWORD"
             omeka-s-cli "$@"
-            ;;
-        *)
-            echo "ERROR: could not check whether Omeka S is installed (exit $status)." >&2
-            return 1
             ;;
     esac
 }
