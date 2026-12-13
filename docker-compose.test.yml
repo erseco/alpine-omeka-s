@@ -25,8 +25,7 @@ services:
     depends_on:
       - mariadb
 
-  # The same image on SQLite (experimental), with no database service.
-  # No OMEKA_SITE_TITLE: the blueprint's core phase installs Omeka S.
+  # The same image on SQLite (experimental), with no database service
   app-sqlite:
     build: *build
     environment:
@@ -34,9 +33,32 @@ services:
       DB_DRIVER: pdo_sqlite
       OMEKA_ADMIN_EMAIL: admin@example.com
       OMEKA_ADMIN_PASSWORD: PLEASE_CHANGEME
-      OMEKA_BLUEPRINT: /blueprint.json
+      OMEKA_SITE_TITLE: "Omeka S SQLite Site"
     volumes:
       - sqlite_volume:/var/www/html/volume
+
+  # Installed by the blueprint's core phase (no OMEKA_SITE_TITLE): the administrator
+  # comes from install.admin, its password from OMEKA_ADMIN_PASSWORD
+  app-sqlite-blueprint:
+    build: *build
+    environment:
+      SITE_URL: http://app-sqlite-blueprint:8080
+      DB_DRIVER: pdo_sqlite
+      OMEKA_ADMIN_PASSWORD: PLEASE_CHANGEME
+      OMEKA_BLUEPRINT: /blueprint.json
+    volumes:
+      - "./examples/blueprint.json:/blueprint.json:ro"
+
+  # No administrator password anywhere: the install is refused, and
+  # OMEKA_BLUEPRINT_ON_ERROR=warn lets the container start uninstalled
+  app-sqlite-nopass:
+    build: *build
+    environment:
+      SITE_URL: http://app-sqlite-nopass:8080
+      DB_DRIVER: pdo_sqlite
+      OMEKA_BLUEPRINT: /blueprint.json
+      OMEKA_BLUEPRINT_ON_ERROR: warn
+    volumes:
       - "./examples/blueprint.json:/blueprint.json:ro"
 
   mariadb:
@@ -53,6 +75,8 @@ services:
     depends_on:
       - app
       - app-sqlite
+      - app-sqlite-blueprint
+      - app-sqlite-nopass
     environment:
       - SOURCE_BRANCH
     command: /tmp/run_tests.sh
