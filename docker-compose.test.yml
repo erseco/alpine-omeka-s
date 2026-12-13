@@ -37,8 +37,65 @@ services:
     volumes:
       - sqlite_volume:/var/www/html/volume
 
+  # Installed by the blueprint's core phase (no OMEKA_SITE_TITLE): the administrator
+  # comes from install.admin, its password from OMEKA_ADMIN_PASSWORD
+  app-sqlite-blueprint:
+    build: *build
+    environment:
+      SITE_URL: http://app-sqlite-blueprint:8080
+      DB_DRIVER: pdo_sqlite
+      OMEKA_ADMIN_PASSWORD: PLEASE_CHANGEME
+      OMEKA_BLUEPRINT: /blueprint.json
+    volumes:
+      - "./examples/blueprint.json:/blueprint.json:ro"
+
+  # No administrator password anywhere: the install is refused, and
+  # OMEKA_BLUEPRINT_ON_ERROR=warn lets the container start uninstalled
+  app-sqlite-nopass:
+    build: *build
+    environment:
+      SITE_URL: http://app-sqlite-nopass:8080
+      DB_DRIVER: pdo_sqlite
+      OMEKA_BLUEPRINT: /blueprint.json
+      OMEKA_BLUEPRINT_ON_ERROR: warn
+    volumes:
+      - "./examples/blueprint.json:/blueprint.json:ro"
+
+  # Installed by the blueprint on MariaDB, with the administrator password from
+  # install.admin and no OMEKA_* variables. The init script then runs a second
+  # time on the same database and volume, as on a restart, and leaves a marker.
+  app-blueprint:
+    build: *build
+    command: ["sh", "-c", "/docker-entrypoint-init.d/02-configure-omeka.sh && touch /var/www/html/volume/.restarted && exec tail -f /dev/null"]
+    environment:
+      SITE_URL: http://app-blueprint:8080
+      DB_HOST: mariadb
+      DB_NAME: omeka_s_blueprint
+      DB_USER: omeka_s
+      DB_PASSWORD: omeka_s
+      OMEKA_BLUEPRINT: /blueprint.json
+    volumes:
+      - blueprint_volume:/var/www/html/volume
+      - "./tests/blueprint-mariadb.json:/blueprint.json:ro"
+    depends_on:
+      - mariadb
+
+  # The init script's failure scenarios (abort, database errors), with no web server
+  app-checks:
+    build: *build
+    entrypoint: ["sh", "/tests/entrypoint-failures.sh"]
+    volumes:
+      - checks_volume:/var/www/html/volume
+      - "./tests/entrypoint-failures.sh:/tests/entrypoint-failures.sh:ro"
+      - "./examples/blueprint.json:/blueprint.json:ro"
+    depends_on:
+      - mariadb
+
   mariadb:
     image: mariadb:lts
+    configs:
+      - source: mariadb-blueprint-db
+        target: /docker-entrypoint-initdb.d/blueprint.sql
     environment:
       MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: true
       MYSQL_ROOT_PASSWORD: omeka_s
@@ -51,12 +108,27 @@ services:
     depends_on:
       - app
       - app-sqlite
+      - app-sqlite-blueprint
+      - app-sqlite-nopass
+      - app-blueprint
+      - app-checks
     environment:
       - SOURCE_BRANCH
     command: /tmp/run_tests.sh
     volumes:
       - "./run_tests.sh:/tmp/run_tests.sh:ro"
       - "sqlite_volume:/sqlite:ro"
+      - "blueprint_volume:/blueprint-volume:ro"
+      - "checks_volume:/checks:ro"
 
 volumes:
   sqlite_volume:
+  blueprint_volume:
+  checks_volume:
+
+configs:
+  # A second database, for app-blueprint
+  mariadb-blueprint-db:
+    content: |
+      CREATE DATABASE omeka_s_blueprint;
+      GRANT ALL PRIVILEGES ON omeka_s_blueprint.* TO 'omeka_s'@'%';

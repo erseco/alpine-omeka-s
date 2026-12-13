@@ -2,7 +2,13 @@
     "$schema": "https://omeka-s-contrib.github.io/omeka-s-blueprints/schema/v0/blueprint-schema.json",
     "meta": {
         "title": "alpine-omeka-s example",
-        "description": "Installs a module and sets global settings on top of the container install."
+        "description": "Installs Omeka S when the container does not, then a module and global settings."
+    },
+    "install": {
+        "title": "Omeka S Blueprint Site",
+        "locale": "en_US",
+        "timezone": "UTC",
+        "admin": { "name": "Blueprint Admin", "email": "blueprint-admin@example.com" }
     },
     "modules": [
         { "name": "Common", "state": "activate" }
