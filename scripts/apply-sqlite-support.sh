@@ -6,6 +6,7 @@
 # current directory with the experimental SQLite support of the
 # ateeducacion/omeka-s fork. Each PR targets its own branch:
 #   develop -> PR #2 (targets develop)
+#   v4.3.x  -> PR #6 (targets release-4.3)
 #   v4.2.x  -> PR #5 (targets release-4.2)
 #   v4.1.x  -> PR #4 (targets release-4.1)
 # Other versions are left as they are, without SQLite (not an error).
@@ -28,6 +29,7 @@ fi
 
 case "${1:?usage: apply-sqlite-support.sh [--pr] <OMEKA_VERSION>}" in
   develop) pr=2 ;;
+  v4.3.*) pr=6 ;;
   v4.2.*) pr=5 ;;
   v4.1.*) pr=4 ;;
   *)
