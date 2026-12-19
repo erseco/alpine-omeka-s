@@ -74,12 +74,13 @@ Once the container is running, Omeka S will be installed and accessible at `http
 
 | Tag | Omeka S | Updated |
 |-----|---------|---------|
-| `latest`, `4.2` | newest 4.2.x release | on every push to `main` |
+| `latest`, `4.3` | newest 4.3.x release | on every push to `main` |
+| `4.2` | newest 4.2.x release | on every push to `main` |
 | `4.1` | 4.1.1, on PHP 8.3 | from the `4.1.x` branch, which is kept apart until 4.1 support ends |
-| `develop`, `main`, `beta`, `4.3` | `develop` branch (next minor, tagged with its version until it is released) | on every push to `main` |
-| `v4.2.1`, … | that exact release | once, when Omeka S publishes it |
+| `develop`, `main`, `beta` | `develop` branch (also tagged with its minor, e.g. `4.4`, until that is released) | on every push to `main` |
+| `v4.3.0`, `v4.2.1`, … | that exact release | once, when Omeka S publishes it |
 
-Use a minor tag (`4.2`) to get the image fixes and features as they land, or a `vX.Y.Z` tag to pin a build.
+Use a minor tag (`4.3`) to get the image fixes and features as they land, or a `vX.Y.Z` tag to pin a build.
 
 <!-- tags:start -->
 See the [releases](https://github.com/erseco/alpine-omeka-s/releases) for the current list.
@@ -250,7 +251,7 @@ The blueprint can also install Omeka S. With [SQLite](#sqlite-experimental), one
 ```yaml
 services:
   omeka-s:
-    image: erseco/alpine-omeka-s:4.2
+    image: erseco/alpine-omeka-s:4.3
     ports:
       - "8080:8080"
     environment:
@@ -291,7 +292,7 @@ With `DB_DRIVER: pdo_sqlite`, Omeka S stores its data in a SQLite file in the vo
 ```yaml
 services:
   omeka-s:
-    image: erseco/alpine-omeka-s:4.2
+    image: erseco/alpine-omeka-s:4.3
     ports:
       - "8080:8080"
     environment:
