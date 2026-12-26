@@ -318,7 +318,6 @@ Limitations:
 - The `db:export`, `db:import` and `db:clear` commands of `omeka-s-cli` need MySQL/MariaDB, and refuse a SQLite `database.ini`.
 - There is no migration between SQLite and MySQL/MariaDB.
 - SQLite sites created by earlier versions of this image, which patched Omeka S instead, cannot be used. The container stops with an error and does not change their data: start a new site with another `DB_SQLITE_PATH` or a new volume, or stay on the image that created it.
-- The `4.1` image still patches Omeka S, so this also applies when a SQLite site moves from `4.1` to a later version.
 
 ### Advanced Management with `omeka-s-cli`
 
