@@ -19,7 +19,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 RUN apk add --no-cache \
     unzip jq ghostscript poppler-utils imagemagick \
     netcat-openbsd php83-pecl-imagick php83-xsl php83-intl php83-xmlwriter \
-    patch php83-pdo_sqlite
+    php83-pdo_sqlite
 
 # Omeka S and Omeka-S-CLI version configuration
 ARG OMEKA_VERSION=v4.1.1
@@ -40,17 +40,25 @@ ENV APPLICATION_ENV=production \
 # Install Omeka-S-CLI
 ADD --chmod=0755 --checksum=sha256:${OMEKA_CLI_SHA256} https://github.com/GhentCDH/Omeka-S-Cli/releases/download/v${OMEKA_CLI_VERSION}/omeka-s-cli.phar /usr/local/bin/omeka-s-cli
 
+# mysql-shim: runs Omeka S's MySQL code on a SQLite file, only when database.ini
+# names its driver (see 02-configure-omeka.sh). Omeka S opens the connection
+# before it reads local.config.php, so PHP itself registers the class loader,
+# which does nothing with MySQL and MariaDB. The checksum is the one in the
+# release's SHA256SUMS.
+ARG MYSQL_SHIM_VERSION=0.1.1
+ARG MYSQL_SHIM_SHA256=13cb78fd4ba8655b0ca4899e068b096f474c9e90ca8bc7d2864a50d5900620b9
+RUN curl -fsSL --retry 5 -o /tmp/mysql-shim.zip "https://github.com/erseco/mysql-shim/releases/download/v${MYSQL_SHIM_VERSION}/mysql-shim-${MYSQL_SHIM_VERSION}.zip" && \
+    echo "${MYSQL_SHIM_SHA256}  /tmp/mysql-shim.zip" | sha256sum -c - && \
+    unzip -q /tmp/mysql-shim.zip -d /opt && \
+    mv "/opt/mysql-shim-${MYSQL_SHIM_VERSION}" /opt/mysql-shim && \
+    rm /tmp/mysql-shim.zip && \
+    echo 'auto_prepend_file = /opt/mysql-shim/autoload.php' > /etc/php83/conf.d/mysql-shim.ini
+
 # Set working directory
 WORKDIR /var/www/html
 
-# Head commit of the ateeducacion/omeka-s PR applied by apply-sqlite-support.sh,
-# passed by the build workflow: a new commit invalidates the cached layer below,
-# which would otherwise keep an outdated patch.
-ARG SQLITE_SUPPORT_SHA=
-
 # Download, extract, and configure Omeka S in a single layer
-RUN --mount=type=bind,source=scripts/apply-sqlite-support.sh,target=/tmp/apply-sqlite-support.sh \
-    set -x && \
+RUN set -x && \
     \
     # 1. Download and extract Omeka S
     if [ "$OMEKA_VERSION" = "develop" ]; then \
@@ -60,9 +68,6 @@ RUN --mount=type=bind,source=scripts/apply-sqlite-support.sh,target=/tmp/apply-s
     fi && \
     echo "Downloading Omeka S from: $OMEKA_S_URL" && \
     curl -L "$OMEKA_S_URL" | tar xz --strip-components=1 -C . && \
-    # Experimental SQLite support, before composer install (it changes composer.json)
-    echo "SQLite support PR head: ${SQLITE_SUPPORT_SHA:-unknown}" && \
-    sh /tmp/apply-sqlite-support.sh "$OMEKA_VERSION" && \
     \
     # 2. Create the volume structure for persistent data
     mkdir -p volume/config \

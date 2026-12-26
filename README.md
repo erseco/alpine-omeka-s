@@ -304,14 +304,15 @@ volumes:
 
 How it works:
 
-- Omeka S has no SQLite support of its own. The image downloads the official Omeka S release, as usual, and patches it at build time with the SQLite support of the [ateeducacion/omeka-s](https://github.com/ateeducacion/omeka-s) fork, as [alpine-moodle](https://github.com/erseco/alpine-moodle/blob/main/docs/sqlite.md) does (see [`scripts/apply-sqlite-support.sh`](scripts/apply-sqlite-support.sh)): `develop` with [PR #2](https://github.com/ateeducacion/omeka-s/pull/2), 4.2.x with [PR #5](https://github.com/ateeducacion/omeka-s/pull/5) and 4.1.x with [PR #4](https://github.com/ateeducacion/omeka-s/pull/4). Older versions have no SQLite, and the container stops if `DB_DRIVER=pdo_sqlite` is set on them. MySQL and MariaDB keep working as before on the patched images.
-- At startup, the container does not wait for `DB_HOST`. It writes a `database.ini` with `driver = "pdo_sqlite"` and the `DB_SQLITE_PATH` file, and installs Omeka S into it. The file must be inside `/var/www/html/volume`, so it survives the container.
-- `OMEKA_BLUEPRINT`, `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE` work as usual, so a blueprint can install and set up a whole site in one container. Modules that run MySQL-specific SQL may fail to install.
+- Omeka S has no SQLite support of its own, and the image does not change its code. The [mysql-shim](https://github.com/erseco/mysql-shim) library takes the place of the MySQL driver: Omeka S and its modules keep sending MySQL statements, and the library runs them on the SQLite file. It is only used with `DB_DRIVER: pdo_sqlite`; with MySQL or MariaDB the image uses PHP's own driver.
+- At startup, the container does not wait for `DB_HOST`. It writes a `database.ini` with the `DB_SQLITE_PATH` file, and installs Omeka S into it. The file must be inside `/var/www/html/volume`, so it survives the container.
+- `OMEKA_BLUEPRINT`, `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE` work as usual, so a blueprint can install and set up a whole site in one container. Modules that use MySQL's spatial functions, such as Mapping, do not work.
 
 Limitations:
 
 - The `db:export`, `db:import` and `db:clear` commands of `omeka-s-cli` need MySQL/MariaDB, and refuse a SQLite `database.ini`.
 - There is no migration between SQLite and MySQL/MariaDB.
+- SQLite sites created by earlier versions of this image, which patched Omeka S instead, cannot be used. The container stops with an error and does not change their data: start a new site with another `DB_SQLITE_PATH` or a new volume, or stay on the image that created it.
 
 ### Advanced Management with `omeka-s-cli`
 
