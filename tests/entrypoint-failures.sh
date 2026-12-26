@@ -32,6 +32,14 @@ WRONG_DB="DB_HOST=mariadb DB_NAME=omeka_s DB_USER=omeka_s DB_PASSWORD=wrong-pass
 expect "abort without an administrator password" nonzero 'stopping startup (OMEKA_BLUEPRINT_ON_ERROR=abort)' \
     DB_DRIVER=pdo_sqlite DB_SQLITE_PATH=/var/www/html/volume/db/abort.db OMEKA_BLUEPRINT=/blueprint.json
 
+# A SQLite site of an earlier image: refused, and the file stays as it was
+OLD_DB=/var/www/html/volume/db/earlier.db
+php -r '(new PDO("sqlite:" . $argv[1]))->exec("CREATE TABLE user (id INTEGER PRIMARY KEY)");' "$OLD_DB"
+before=$(sha256sum "$OLD_DB")
+expect "SQLite file of an earlier image" nonzero 'was created by an earlier version of this image' \
+    DB_DRIVER=pdo_sqlite DB_SQLITE_PATH="$OLD_DB" OMEKA_ADMIN_EMAIL=admin@example.com OMEKA_ADMIN_PASSWORD=x OMEKA_SITE_TITLE=x
+[ "$(sha256sum "$OLD_DB")" = "$before" ] || { echo "FAIL: the earlier SQLite file changed"; fail=1; }
+
 # Wrong database password, OMEKA_* install: an error, not "not installed"
 # shellcheck disable=SC2086
 expect "install_omeka on a database it cannot connect to" nonzero 'could not check whether Omeka S is installed' \

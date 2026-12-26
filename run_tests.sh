@@ -76,6 +76,9 @@ assert_count() {
 curl --silent --fail http://app:8080 | grep 'Sites · Omeka S Blueprint Site'
 login app admin@example.com PLEASE_CHANGEME
 assert_module_active app Common
+if admin_get app /admin/system-info | grep -q 'mysql-shim'; then
+    echo "FAIL: app runs on mysql-shim instead of MariaDB"; exit 1
+fi
 
 # SQLite: installed with no database service, into the volume
 curl --silent --fail http://app-sqlite:8080 | grep 'Sites · Omeka S SQLite Site'
@@ -85,6 +88,8 @@ test -s /sqlite/db/omeka.db
 curl --silent --fail http://app-sqlite-blueprint:8080 | grep 'Sites · Omeka S Blueprint Site'
 login app-sqlite-blueprint blueprint-admin@example.com PLEASE_CHANGEME
 assert_module_active app-sqlite-blueprint Common
+admin_get app-sqlite-blueprint /admin/system-info | grep -q 'mysql-shim' \
+    || { echo "FAIL: app-sqlite-blueprint does not run on mysql-shim"; exit 1; }
 
 # No administrator password: not installed, and still serving (OMEKA_BLUEPRINT_ON_ERROR=warn)
 if curl --silent --fail http://app-sqlite-nopass:8080 | grep -q 'Sites ·'; then

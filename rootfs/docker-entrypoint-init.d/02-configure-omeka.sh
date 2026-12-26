@@ -17,8 +17,22 @@ check_db_availability() {
     echo "Database port $db_host:$db_port is open."
 }
 
+# Earlier images stored SQLite sites through another adapter, with a schema that
+# mysql-shim cannot use. Fails if $1 is one of those files, leaving it untouched.
+check_sqlite_file() {
+    [ -s "$1" ] || return 0
+    php -r '
+        $tables = (new PDO("sqlite:" . $argv[1]))->query("SELECT name FROM sqlite_master")->fetchAll(PDO::FETCH_COLUMN);
+        exit(in_array("user", $tables, true) && !preg_grep("/^_wp_sqlite_/", $tables) ? 1 : 0);
+    ' "$1" && return
+    echo "ERROR: $1 was created by an earlier version of this image, and this one cannot use it. The file has not been changed. Use another DB_SQLITE_PATH (or a new volume) for a new site, or go back to the image that created it." >&2
+    return 1
+}
+
 configure_database_ini() {
     local config_file="/var/www/html/volume/config/database.ini"
+    local shim_ini="/etc/php84/conf.d/mysql-shim.ini"
+    rm -f "$shim_ini"
 
     if [ "${DB_DRIVER:-}" = "pdo_sqlite" ]; then
         # SQLite (experimental): a single file, in the volume so it survives the container
@@ -27,15 +41,23 @@ configure_database_ini() {
             /var/www/html/volume/?*) ;;
             *) echo "ERROR: DB_SQLITE_PATH must be a file inside /var/www/html/volume: $db_path" >&2; return 1 ;;
         esac
-        if [ ! -f /var/www/html/application/src/Db/Connection/SqliteCompatConnection.php ]; then
-            echo "ERROR: DB_DRIVER=pdo_sqlite, but this image's Omeka S has no SQLite support." >&2
-            return 1
-        fi
+        check_sqlite_file "$db_path" || return 1
         echo "Configuring $config_file for SQLite at $db_path..."
         mkdir -p "$(dirname "$db_path")"
+        # Omeka S opens the connection before it reads local.config.php, so PHP
+        # itself has to load the library.
+        echo 'auto_prepend_file = /opt/mysql-shim/autoload.php' > "$shim_ini"
+        # driverClass is what Omeka S uses. It ignores driver, which is there for
+        # omeka-s-cli: its db:* commands only work with a MySQL server.
         {
-            echo 'driver = "pdo_sqlite"'
-            echo "path   = \"$db_path\""
+            echo 'driver   = "pdo_sqlite"'
+            echo 'user     = ""'
+            echo 'password = ""'
+            echo 'dbname   = "omeka"'
+            echo 'host     = ""'
+            echo 'driverClass = "MysqlShim\Doctrine\Dbal2\Driver"'
+            echo "path     = \"$db_path\""
+            echo 'driverOptions.pragmas.0 = "journal_mode = WAL"'
         } > "$config_file"
     elif [ -n "${DB_USER:-}" ] || [ -n "${DB_PASSWORD:-}" ] || \
        [ -n "${DB_NAME:-}" ] || [ -n "${DB_HOST:-}" ]; then
