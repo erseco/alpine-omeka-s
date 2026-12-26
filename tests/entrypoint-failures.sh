@@ -38,7 +38,15 @@ php -r '(new PDO("sqlite:" . $argv[1]))->exec("CREATE TABLE user (id INTEGER PRI
 before=$(sha256sum "$OLD_DB")
 expect "SQLite file of an earlier image" nonzero 'was created by an earlier version of this image' \
     DB_DRIVER=pdo_sqlite DB_SQLITE_PATH="$OLD_DB" OMEKA_ADMIN_EMAIL=admin@example.com OMEKA_ADMIN_PASSWORD=x OMEKA_SITE_TITLE=x
+mkdir -p /var/www/html/volume/config
+echo 'driver = "pdo_sqlite"' > /var/www/html/volume/config/database.ini
+expect "database.ini of an earlier image, without DB_* variables" nonzero 'was created by an earlier version of this image'
 [ "$(sha256sum "$OLD_DB")" = "$before" ] || { echo "FAIL: the earlier SQLite file changed"; fail=1; }
+
+# A file that is not a database: the error does not blame an earlier image
+echo 'this is not a database, only some text' > /var/www/html/volume/db/broken.db
+expect "SQLite file that is not a database" nonzero 'could not read .*broken.db as a SQLite database' \
+    DB_DRIVER=pdo_sqlite DB_SQLITE_PATH=/var/www/html/volume/db/broken.db OMEKA_ADMIN_EMAIL=admin@example.com OMEKA_ADMIN_PASSWORD=x OMEKA_SITE_TITLE=x
 
 # Wrong database password, OMEKA_* install: an error, not "not installed"
 # shellcheck disable=SC2086

@@ -39,16 +39,19 @@ ENV APPLICATION_ENV=production \
 # Install Omeka-S-CLI
 ADD --chmod=0755 --checksum=sha256:${OMEKA_CLI_SHA256} https://github.com/GhentCDH/Omeka-S-Cli/releases/download/v${OMEKA_CLI_VERSION}/omeka-s-cli.phar /usr/local/bin/omeka-s-cli
 
-# mysql-shim: runs Omeka S's MySQL code on a SQLite file. Only loaded with
-# DB_DRIVER=pdo_sqlite (see 02-configure-omeka.sh). The checksum is the one in
-# the release's SHA256SUMS.
+# mysql-shim: runs Omeka S's MySQL code on a SQLite file, only when database.ini
+# names its driver (see 02-configure-omeka.sh). Omeka S opens the connection
+# before it reads local.config.php, so PHP itself registers the class loader,
+# which does nothing with MySQL and MariaDB. The checksum is the one in the
+# release's SHA256SUMS.
 ARG MYSQL_SHIM_VERSION=0.1.1
 ARG MYSQL_SHIM_SHA256=13cb78fd4ba8655b0ca4899e068b096f474c9e90ca8bc7d2864a50d5900620b9
 RUN curl -fsSL --retry 5 -o /tmp/mysql-shim.zip "https://github.com/erseco/mysql-shim/releases/download/v${MYSQL_SHIM_VERSION}/mysql-shim-${MYSQL_SHIM_VERSION}.zip" && \
     echo "${MYSQL_SHIM_SHA256}  /tmp/mysql-shim.zip" | sha256sum -c - && \
     unzip -q /tmp/mysql-shim.zip -d /opt && \
     mv "/opt/mysql-shim-${MYSQL_SHIM_VERSION}" /opt/mysql-shim && \
-    rm /tmp/mysql-shim.zip
+    rm /tmp/mysql-shim.zip && \
+    echo 'auto_prepend_file = /opt/mysql-shim/autoload.php' > /etc/php84/conf.d/mysql-shim.ini
 
 # Set working directory
 WORKDIR /var/www/html

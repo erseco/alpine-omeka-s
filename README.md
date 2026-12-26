@@ -309,7 +309,7 @@ volumes:
 
 How it works:
 
-- Omeka S has no SQLite support of its own, and the image does not change its code. The [mysql-shim](https://github.com/erseco/mysql-shim) library takes the place of the MySQL driver: Omeka S and its modules keep sending MySQL statements, and the library runs them on the SQLite file. It is only loaded with `DB_DRIVER: pdo_sqlite`; with MySQL or MariaDB the image uses PHP's own driver.
+- Omeka S has no SQLite support of its own, and the image does not change its code. The [mysql-shim](https://github.com/erseco/mysql-shim) library takes the place of the MySQL driver: Omeka S and its modules keep sending MySQL statements, and the library runs them on the SQLite file. It is only used with `DB_DRIVER: pdo_sqlite`; with MySQL or MariaDB the image uses PHP's own driver.
 - At startup, the container does not wait for `DB_HOST`. It writes a `database.ini` with the `DB_SQLITE_PATH` file, and installs Omeka S into it. The file must be inside `/var/www/html/volume`, so it survives the container.
 - `OMEKA_BLUEPRINT`, `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE` work as usual, so a blueprint can install and set up a whole site in one container. Modules that use MySQL's spatial functions, such as Mapping, do not work.
 
@@ -317,7 +317,7 @@ Limitations:
 
 - The `db:export`, `db:import` and `db:clear` commands of `omeka-s-cli` need MySQL/MariaDB, and refuse a SQLite `database.ini`.
 - There is no migration between SQLite and MySQL/MariaDB.
-- SQLite sites created by earlier versions of this image, which patched Omeka S instead, cannot be used. The container stops with an error and leaves the file as it is: start a new site with another `DB_SQLITE_PATH` or a new volume, or stay on the image that created it.
+- SQLite sites created by earlier versions of this image, which patched Omeka S instead, cannot be used. The container stops with an error and does not change their data: start a new site with another `DB_SQLITE_PATH` or a new volume, or stay on the image that created it.
 
 ### Advanced Management with `omeka-s-cli`
 

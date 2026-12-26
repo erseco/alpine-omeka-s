@@ -76,7 +76,8 @@ assert_count() {
 curl --silent --fail http://app:8080 | grep 'Sites · Omeka S Blueprint Site'
 login app admin@example.com PLEASE_CHANGEME
 assert_module_active app Common
-if admin_get app /admin/system-info | grep -q 'mysql-shim'; then
+info=$(admin_get app /admin/system-info) || { echo "$info"; exit 1; }
+if printf '%s' "$info" | grep -q 'mysql-shim'; then
     echo "FAIL: app runs on mysql-shim instead of MariaDB"; exit 1
 fi
 

@@ -17,22 +17,29 @@ check_db_availability() {
     echo "Database port $db_host:$db_port is open."
 }
 
+old_sqlite_error() {
+    echo "ERROR: $1 was created by an earlier version of this image, and this one cannot use it. Its data has not been changed. Use another DB_SQLITE_PATH (or a new volume) for a new site, or go back to the image that created it." >&2
+}
+
 # Earlier images stored SQLite sites through another adapter, with a schema that
-# mysql-shim cannot use. Fails if $1 is one of those files, leaving it untouched.
+# mysql-shim cannot use. Fails if $1 is one of those files, or not a database.
 check_sqlite_file() {
     [ -s "$1" ] || return 0
+    local status=0
     php -r '
         $tables = (new PDO("sqlite:" . $argv[1]))->query("SELECT name FROM sqlite_master")->fetchAll(PDO::FETCH_COLUMN);
-        exit(in_array("user", $tables, true) && !preg_grep("/^_wp_sqlite_/", $tables) ? 1 : 0);
-    ' "$1" && return
-    echo "ERROR: $1 was created by an earlier version of this image, and this one cannot use it. The file has not been changed. Use another DB_SQLITE_PATH (or a new volume) for a new site, or go back to the image that created it." >&2
+        exit(in_array("user", $tables, true) && !preg_grep("/^_wp_sqlite_/", $tables) ? 3 : 0);
+    ' "$1" || status=$?
+    case "$status" in
+        0) return 0 ;;
+        3) old_sqlite_error "$1" ;;
+        *) echo "ERROR: could not read $1 as a SQLite database." >&2 ;;
+    esac
     return 1
 }
 
 configure_database_ini() {
     local config_file="/var/www/html/volume/config/database.ini"
-    local shim_ini="/etc/php84/conf.d/mysql-shim.ini"
-    rm -f "$shim_ini"
 
     if [ "${DB_DRIVER:-}" = "pdo_sqlite" ]; then
         # SQLite (experimental): a single file, in the volume so it survives the container
@@ -44,9 +51,6 @@ configure_database_ini() {
         check_sqlite_file "$db_path" || return 1
         echo "Configuring $config_file for SQLite at $db_path..."
         mkdir -p "$(dirname "$db_path")"
-        # Omeka S opens the connection before it reads local.config.php, so PHP
-        # itself has to load the library.
-        echo 'auto_prepend_file = /opt/mysql-shim/autoload.php' > "$shim_ini"
         # driverClass is what Omeka S uses. It ignores driver, which is there for
         # omeka-s-cli: its db:* commands only work with a MySQL server.
         {
@@ -71,6 +75,9 @@ configure_database_ini() {
             [ -n "${MYSQL_UNIX_PORT:-}" ] && echo "unix_socket = $MYSQL_UNIX_PORT" || echo ";unix_socket ="
             [ -n "${MYSQL_LOG_PATH:-}" ] && echo "log_path = $MYSQL_LOG_PATH" || echo ";log_path ="
         } > "$config_file"
+    elif grep -q pdo_sqlite "$config_file" 2>/dev/null && ! grep -q driverClass "$config_file"; then
+        old_sqlite_error "The SQLite site of $config_file"
+        return 1
     else
         echo "No database env vars found. Skipping database.ini generation."
         return
