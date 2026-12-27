@@ -78,9 +78,9 @@ Once the container is running, Omeka S will be installed and accessible at `http
 | `4.2` | newest 4.2.x release | on every push to `main` |
 | `4.1` | 4.1.1, on PHP 8.3 | from the `4.1.x` branch, which is kept apart until 4.1 support ends |
 | `develop`, `main`, `beta` | `develop` branch (also tagged with its minor, e.g. `4.4`, until that is released) | on every push to `main` |
-| `v4.3.0`, `v4.2.1`, … | that exact release | once, when Omeka S publishes it |
+| `v4.3.0`, `v4.2.1`, … | that exact release | with the minor tag while it is the newest patch of that minor, then never again |
 
-Use a minor tag (`4.3`) to get the image fixes and features as they land, or a `vX.Y.Z` tag to pin a build.
+Use a minor tag (`4.3`) to get the image fixes and features as they land, or a `vX.Y.Z` tag to stay on one Omeka S release. The image behind a tag can change: to pin a build, use its digest (`erseco/alpine-omeka-s@sha256:…`).
 
 <!-- tags:start -->
 See the [releases](https://github.com/erseco/alpine-omeka-s/releases) for the current list.
@@ -317,7 +317,13 @@ Limitations:
 
 - The `db:export`, `db:import` and `db:clear` commands of `omeka-s-cli` need MySQL/MariaDB, and refuse a SQLite `database.ini`.
 - There is no migration between SQLite and MySQL/MariaDB.
-- SQLite sites created by earlier versions of this image, which patched Omeka S instead, cannot be used. The container stops with an error and does not change their data: start a new site with another `DB_SQLITE_PATH` or a new volume, or stay on the image that created it.
+- SQLite sites created by earlier versions of this image, which patched Omeka S instead, cannot be used. The container stops with an error and does not change their data: start a new site with another `DB_SQLITE_PATH` or a new volume, or go back to the last image that can read them. No tag points to it any more, so use its digest:
+
+  | Omeka S | Last image with the earlier SQLite support |
+  |---------|--------------------------------------------|
+  | 4.3.0 | `erseco/alpine-omeka-s@sha256:a6a281d8fd5016633d8ffd60cefd00e2343a934fb4104c3e3f30bc8dc2a058d3` |
+  | 4.2.1 | `erseco/alpine-omeka-s@sha256:9f3d36515e59a1133784b69702a223eb16d4e9a49c77515b28f97f9f5e96f174` |
+  | 4.1.1 | `erseco/alpine-omeka-s@sha256:201f51e91698b4c16e2499b3f715b041f89c1d5c0bbbcce629bbb58ed35cd673` |
 
 ### Advanced Management with `omeka-s-cli`
 
