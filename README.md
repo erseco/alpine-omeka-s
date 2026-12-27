@@ -311,7 +311,7 @@ How it works:
 
 - Omeka S has no SQLite support of its own, and the image does not change its code. The [mysql-shim](https://github.com/erseco/mysql-shim) library takes the place of the MySQL driver: Omeka S and its modules keep sending MySQL statements, and the library runs them on the SQLite file. It is only used with `DB_DRIVER: pdo_sqlite`; with MySQL or MariaDB the image uses PHP's own driver.
 - At startup, the container does not wait for `DB_HOST`. It writes a `database.ini` with the `DB_SQLITE_PATH` file, and installs Omeka S into it. The file must be inside `/var/www/html/volume`, so it survives the container.
-- `OMEKA_BLUEPRINT`, `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE` work as usual, so a blueprint can install and set up a whole site in one container. Modules that use MySQL's spatial functions, such as Mapping, do not work.
+- `OMEKA_BLUEPRINT`, `OMEKA_THEMES`, `OMEKA_MODULES` and `OMEKA_CSV_IMPORT_FILE` work as usual, so a blueprint can install and set up a whole site in one container. MySQL's spatial functions only store and read geometries: with the Mapping module an item can have a location, but the search by distance fails.
 
 Limitations:
 
