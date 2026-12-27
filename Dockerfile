@@ -45,8 +45,8 @@ ADD --chmod=0755 --checksum=sha256:${OMEKA_CLI_SHA256} https://github.com/GhentC
 # before it reads local.config.php, so PHP itself registers the class loader,
 # which does nothing with MySQL and MariaDB. The checksum is the one in the
 # release's SHA256SUMS.
-ARG MYSQL_SHIM_VERSION=0.2.0
-ARG MYSQL_SHIM_SHA256=ad38d83894155e53d64e08c930add147fa19ac7c823cef6c12c453da9b7adb31
+ARG MYSQL_SHIM_VERSION=0.2.1
+ARG MYSQL_SHIM_SHA256=4263fa71152ba21f0fc2dfb649e3261d496fea2eac923aa3018dc168e5074e1a
 RUN curl -fsSL --retry 5 -o /tmp/mysql-shim.zip "https://github.com/erseco/mysql-shim/releases/download/v${MYSQL_SHIM_VERSION}/mysql-shim-${MYSQL_SHIM_VERSION}.zip" && \
     echo "${MYSQL_SHIM_SHA256}  /tmp/mysql-shim.zip" | sha256sum -c - && \
     unzip -q /tmp/mysql-shim.zip -d /opt && \
