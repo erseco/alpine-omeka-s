@@ -1,6 +1,6 @@
 # 4.1.x branch: Omeka S 4.1 needs PHP 8.3. alpine-php-webserver's -php83 variant
-# runs it on Alpine 3.24 (3.20 is EOL); the floating tag picks up PHP security releases.
-FROM ghcr.io/erseco/alpine-php-webserver:3.24-php83
+# runs it on Alpine 3.25; the floating tag picks up PHP security releases.
+FROM ghcr.io/erseco/alpine-php-webserver:3.25-php83
 
 LABEL maintainer="Ernesto Serrano <info@ernesto.es>"
 
@@ -13,7 +13,7 @@ SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 
 # Install system dependencies as root
 USER root
-# Composer from the official image: Alpine 3.24's composer package depends on
+# Composer from the official image: Alpine 3.25's composer package depends on
 # php85 and would repoint /usr/bin/php.
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 RUN apk add --no-cache \
