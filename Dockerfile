@@ -1,3 +1,10 @@
+# MySQL SQLite Bridge, for DB_DRIVER=pdo_sqlite. The version is in mysql-sqlite-bridge/composer.lock,
+# which Dependabot updates. It is only PHP, so it is installed once, on the machine that builds,
+# for every platform, and the PHP of that machine does not matter.
+FROM --platform=$BUILDPLATFORM composer:2 AS mysql-sqlite-bridge
+COPY mysql-sqlite-bridge/ ./
+RUN composer install --no-dev --no-interaction --no-progress --ignore-platform-reqs
+
 # Use a floating base image tag to pick up PHP security updates on rebuilds.
 FROM ghcr.io/erseco/alpine-php-webserver:3.25-php84
 
@@ -39,19 +46,12 @@ ENV APPLICATION_ENV=production \
 # Install Omeka-S-CLI
 ADD --chmod=0755 --checksum=sha256:${OMEKA_CLI_SHA256} https://github.com/GhentCDH/Omeka-S-Cli/releases/download/v${OMEKA_CLI_VERSION}/omeka-s-cli.phar /usr/local/bin/omeka-s-cli
 
-# mysql-shim: runs Omeka S's MySQL code on a SQLite file, only when database.ini
-# names its driver (see 02-configure-omeka.sh). Omeka S opens the connection
-# before it reads local.config.php, so PHP itself registers the class loader,
-# which does nothing with MySQL and MariaDB. The checksum is the one in the
-# release's SHA256SUMS.
-ARG MYSQL_SHIM_VERSION=0.2.4
-ARG MYSQL_SHIM_SHA256=0273a5e45ec23faefc86dee961b804c591712828e2588042a434e8720957b72f
-RUN curl -fsSL --retry 5 -o /tmp/mysql-shim.zip "https://github.com/erseco/mysql-shim/releases/download/v${MYSQL_SHIM_VERSION}/mysql-shim-${MYSQL_SHIM_VERSION}.zip" && \
-    echo "${MYSQL_SHIM_SHA256}  /tmp/mysql-shim.zip" | sha256sum -c - && \
-    unzip -q /tmp/mysql-shim.zip -d /opt && \
-    mv "/opt/mysql-shim-${MYSQL_SHIM_VERSION}" /opt/mysql-shim && \
-    rm /tmp/mysql-shim.zip && \
-    echo 'auto_prepend_file = /opt/mysql-shim/autoload.php' > /etc/php84/conf.d/mysql-shim.ini
+# MySQL SQLite Bridge runs Omeka S's MySQL code on a SQLite file, only when database.ini
+# names its driver (see 02-configure-omeka.sh). Omeka S opens the connection before it
+# reads local.config.php, so PHP itself registers the class loader, which does nothing
+# with MySQL and MariaDB.
+COPY --from=mysql-sqlite-bridge /app/vendor/erseco/mysql-sqlite-bridge /opt/mysql-sqlite-bridge
+RUN echo 'auto_prepend_file = /opt/mysql-sqlite-bridge/autoload.php' > /etc/php84/conf.d/mysql-sqlite-bridge.ini
 
 # Set working directory
 WORKDIR /var/www/html

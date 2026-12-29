@@ -22,7 +22,7 @@ old_sqlite_error() {
 }
 
 # Earlier images stored SQLite sites through another adapter, with a schema that
-# mysql-shim cannot use. Fails if $1 is one of those files, or not a database.
+# MySQL SQLite Bridge cannot use. Fails if $1 is one of those files, or not a database.
 check_sqlite_file() {
     [ -s "$1" ] || return 0
     local status=0
@@ -45,6 +45,8 @@ configure_database_ini() {
         # SQLite (experimental): a single file, in the volume so it survives the container
         local db_path="${DB_SQLITE_PATH:-/var/www/html/volume/db/omeka.db}"
         case "$db_path" in
+            */../*|/var/www/html/volume/files/*|/var/www/html/volume/modules/*|/var/www/html/volume/themes/*)
+                echo "ERROR: DB_SQLITE_PATH must not be in a directory that is served to the browser: $db_path" >&2; return 1 ;;
             /var/www/html/volume/?*) ;;
             *) echo "ERROR: DB_SQLITE_PATH must be a file inside /var/www/html/volume: $db_path" >&2; return 1 ;;
         esac
@@ -59,7 +61,7 @@ configure_database_ini() {
             echo 'password = ""'
             echo 'dbname   = "omeka"'
             echo 'host     = ""'
-            echo 'driverClass = "MysqlShim\Doctrine\Dbal2\Driver"'
+            echo 'driverClass = "MysqlSqliteBridge\Doctrine\Dbal2\Driver"'
             echo "path     = \"$db_path\""
             echo 'driverOptions.pragmas.0 = "journal_mode = WAL"'
         } > "$config_file"
