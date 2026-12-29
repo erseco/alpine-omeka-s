@@ -38,18 +38,25 @@ check_sqlite_file() {
     return 1
 }
 
+# The database must be in the volume, and not in the directories of it that nginx serves
+check_sqlite_path() {
+    case "$1" in
+        *//*|*/./*|*/../*) echo "ERROR: write the path of the SQLite database without '//', '/./' or '/../': $1" >&2 ;;
+        /var/www/html/volume/files/*|/var/www/html/volume/modules/*|/var/www/html/volume/themes/*)
+            echo "ERROR: anybody could download the SQLite database from there: $1" >&2 ;;
+        /var/www/html/volume/?*) return 0 ;;
+        *) echo "ERROR: DB_SQLITE_PATH must be a file inside /var/www/html/volume: $1" >&2 ;;
+    esac
+    return 1
+}
+
 configure_database_ini() {
     local config_file="/var/www/html/volume/config/database.ini"
 
     if [ "${DB_DRIVER:-}" = "pdo_sqlite" ]; then
         # SQLite (experimental): a single file, in the volume so it survives the container
         local db_path="${DB_SQLITE_PATH:-/var/www/html/volume/db/omeka.db}"
-        case "$db_path" in
-            */../*|/var/www/html/volume/files/*|/var/www/html/volume/modules/*|/var/www/html/volume/themes/*)
-                echo "ERROR: DB_SQLITE_PATH must not be in a directory that is served to the browser: $db_path" >&2; return 1 ;;
-            /var/www/html/volume/?*) ;;
-            *) echo "ERROR: DB_SQLITE_PATH must be a file inside /var/www/html/volume: $db_path" >&2; return 1 ;;
-        esac
+        check_sqlite_path "$db_path" || return 1
         check_sqlite_file "$db_path" || return 1
         echo "Configuring $config_file for SQLite at $db_path..."
         mkdir -p "$(dirname "$db_path")"
@@ -81,6 +88,9 @@ configure_database_ini() {
         old_sqlite_error "The SQLite site of $config_file"
         return 1
     else
+        local ini_path
+        ini_path=$(sed -n 's/^path *= *"\(.*\)"$/\1/p' "$config_file" 2>/dev/null) || true
+        [ -z "$ini_path" ] || check_sqlite_path "$ini_path" || return 1
         echo "No database env vars found. Skipping database.ini generation."
         return
     fi
