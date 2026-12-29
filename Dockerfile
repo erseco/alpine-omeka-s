@@ -1,11 +1,10 @@
-# MySQL SQLite Bridge, for DB_DRIVER=pdo_sqlite. The version is in mysql-sqlite-bridge/composer.lock,
-# which Dependabot updates. It is only PHP, so it is installed once, on the machine that builds,
-# for every platform, and the PHP of that machine does not matter.
-# The lock file names the commit; GitHub gives no checksum of its archives.
+# MySQL SQLite Bridge, for DB_DRIVER=pdo_sqlite. Each build has the latest 0.3: Docker keeps this stage
+# until the list of versions of Packagist changes. It is only PHP, so it is installed once, on
+# the machine that builds, for every platform.
 FROM --platform=$BUILDPLATFORM composer:2 AS mysql-sqlite-bridge
 WORKDIR /app
-COPY mysql-sqlite-bridge/ ./
-RUN composer install --no-dev --no-interaction --no-progress --ignore-platform-reqs
+ADD https://repo.packagist.org/p2/erseco/mysql-sqlite-bridge.json /tmp/versions.json
+RUN composer require --no-interaction --no-progress --ignore-platform-reqs "erseco/mysql-sqlite-bridge:^0.3"
 
 # 4.1.x branch: Omeka S 4.1 needs PHP 8.3. alpine-php-webserver's -php83 variant
 # runs it on Alpine 3.25; the floating tag picks up PHP security releases.
