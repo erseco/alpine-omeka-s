@@ -3,6 +3,7 @@
 # for every platform, and the PHP of that machine does not matter.
 # The lock file names the commit; GitHub gives no checksum of its archives.
 FROM --platform=$BUILDPLATFORM composer:2 AS mysql-sqlite-bridge
+WORKDIR /app
 COPY mysql-sqlite-bridge/ ./
 RUN composer install --no-dev --no-interaction --no-progress --ignore-platform-reqs
 
