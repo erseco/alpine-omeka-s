@@ -81,6 +81,12 @@ if printf '%s' "$info" | grep -q 'mysql-shim'; then
     echo "FAIL: app runs on mysql-shim instead of MariaDB"; exit 1
 fi
 
+# Nobody can download the database, its settings or the logs
+for path in volume/db/omeka.db volume/config/database.ini config/database.ini logs/application.log modules/Common/config/module.ini; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' "http://app-sqlite-blueprint:8080/$path")
+    [ "$code" = 404 ] || { echo "FAIL: /$path answers $code"; exit 1; }
+done
+
 # SQLite: installed with no database service, into the volume
 curl --silent --fail http://app-sqlite:8080 | grep 'Sites · Omeka S SQLite Site'
 test -s /sqlite/db/omeka.db
