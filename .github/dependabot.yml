@@ -14,15 +14,3 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-
-  # MySQL SQLite Bridge, for DB_DRIVER=pdo_sqlite, in the two branches that are published
-  - package-ecosystem: "composer"
-    directory: "/mysql-sqlite-bridge"
-    schedule:
-      interval: "weekly"
-
-  - package-ecosystem: "composer"
-    directory: "/mysql-sqlite-bridge"
-    target-branch: "4.1.x"
-    schedule:
-      interval: "weekly"
